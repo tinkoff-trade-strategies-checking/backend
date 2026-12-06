@@ -658,6 +658,10 @@ message EstimateOrderResponse {
   // заявка имела is_blind_price = true и перевод выполнен успешно; backend
   // записывает в журнал именно resolved_order.
   OrderSpec resolved_order = 13;
+  // Свободный кэш портфеля на шаге up_to_step (для расчёта maxLots без второго ReplaySession).
+  Decimal available_cash = 14;
+  // Текущая позиция в лотах по бумаге заявки на шаге up_to_step (>= 0).
+  int64 position_lots = 15;
 }
 
 enum PeriodCategory {

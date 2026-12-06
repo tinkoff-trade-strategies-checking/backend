@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -64,6 +65,7 @@ public class Sessions {
     private final StrategyCatalog strategyCatalog;
     private final ObjectMapper json;
     private final RandomGenerator random;
+    private final @Nullable ApplicationEventPublisher publisher;
 
     @Autowired
     Sessions(
@@ -72,8 +74,9 @@ public class Sessions {
             CurrentUser currentUser,
             Snapshots snapshots,
             StrategyCatalog strategyCatalog,
-            ObjectMapper json) {
-        this(jdbc, jdbcOps, currentUser, snapshots, strategyCatalog, json, new SecureRandom());
+            ObjectMapper json,
+            ApplicationEventPublisher publisher) {
+        this(jdbc, jdbcOps, currentUser, snapshots, strategyCatalog, json, new SecureRandom(), publisher);
     }
 
     Sessions(
@@ -83,7 +86,7 @@ public class Sessions {
             StrategyCatalog strategyCatalog,
             ObjectMapper json,
             RandomGenerator random) {
-        this(jdbc, null, currentUser, snapshots, strategyCatalog, json, random);
+        this(jdbc, null, currentUser, snapshots, strategyCatalog, json, random, null);
     }
 
     private Sessions(
@@ -93,7 +96,8 @@ public class Sessions {
             Snapshots snapshots,
             StrategyCatalog strategyCatalog,
             ObjectMapper json,
-            RandomGenerator random) {
+            RandomGenerator random,
+            @Nullable ApplicationEventPublisher publisher) {
         this.snapshots = snapshots;
         this.jdbc = jdbc;
         this.jdbcOps = jdbcOps;
@@ -101,6 +105,7 @@ public class Sessions {
         this.strategyCatalog = strategyCatalog;
         this.json = json;
         this.random = random;
+        this.publisher = publisher;
     }
 
     /**
@@ -193,6 +198,9 @@ public class Sessions {
                         + "VALUES (:id, 0, 1, 1) ON CONFLICT (session_id) DO NOTHING")
                 .param("id", id)
                 .update();
+        if (publisher != null) {
+            publisher.publishEvent(new SessionCreated(id));
+        }
         return id;
     }
 

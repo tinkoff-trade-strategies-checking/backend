@@ -213,6 +213,19 @@ class Arena {
         if (leg.lots() <= 0) {
             return new LotSizing(null, null);
         }
+        if (first.availableCash() != null) {
+            if (leg.side() == ru.tinvest.trainer.worker.WorkerTypes.TradeSide.SELL) {
+                long posLots = Math.max(0L, first.positionLots() == null ? 0L : first.positionLots());
+                return new LotSizing(posLots, new ArenaState.PresetLots(posLots / 4, posLots / 2, posLots));
+            }
+            java.math.BigDecimal requiredCash = first.requiredCash();
+            java.math.BigDecimal availableCash = first.availableCash();
+            if (requiredCash.compareTo(java.math.BigDecimal.ZERO) <= 0
+                    || availableCash.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                return new LotSizing(0L, new ArenaState.PresetLots(0L, 0L, 0L));
+            }
+            return buyLotSizing(availableCash, requiredCash, leg.lots());
+        }
         ReplayResult replay = worker.replaySession(market(session), journal, session.currentStep(), false, false);
         if (leg.side() == ru.tinvest.trainer.worker.WorkerTypes.TradeSide.SELL) {
             long posLots = replay.portfolio().positions().stream()
