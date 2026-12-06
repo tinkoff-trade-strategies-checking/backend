@@ -45,6 +45,9 @@ public interface LaunchPlanner {
 
     int MIN_PAPERS = 1;
 
+    /** Верхний предел числа бумаг в одном запуске (сессия Арены или прогон Мастерской). */
+    int MAX_PAPERS = 300;
+
     /** Подбор по последнему готовому снапшоту с лимитом ручной сессии, случайность — из генератора приложения. */
     LaunchResult plan(LaunchRequest request);
 

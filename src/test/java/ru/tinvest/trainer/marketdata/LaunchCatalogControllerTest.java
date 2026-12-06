@@ -43,6 +43,15 @@ class LaunchCatalogControllerTest {
         assertThat(manyController.options().maxPapers()).isEqualTo(120);
         assertThat(manyController.papers()).isNotEmpty();
         assertThat(manyController.papers().getFirst().assetClass()).isEqualTo("EQUITY");
+
+        List<PlannedPaper> overLimit = new ArrayList<>();
+        for (int i = 1; i <= 350; i++) {
+            String secid = "BIG" + i;
+            overLimit.add(new PlannedPaper(Papers.id(secid), secid, "Финансы", 10, new BigDecimal("0.01"), secid));
+        }
+        LaunchCatalogController cappedController = new LaunchCatalogController(stubPlanner(overLimit), props);
+        assertThat(cappedController.options().maxPapers()).isEqualTo(LaunchPlanner.MAX_PAPERS);
+        assertThat(cappedController.options().maxPapers()).isEqualTo(300);
     }
 
     private static LaunchPlanner stubPlanner(List<PlannedPaper> papers) {

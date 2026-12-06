@@ -737,6 +737,23 @@ class LaunchPlannerTest {
     }
 
     @Test
+    void papersAboveMaxLimitAreRejected() {
+        LaunchRejection randomTooMany = rejection(planner.plan(random(Regime.CALM, LaunchPlanner.MAX_PAPERS + 1)));
+        assertThat(randomTooMany.reason()).isEqualTo(LaunchRejectReason.INVALID_PARAMS);
+        assertThat(randomTooMany.field()).isEqualTo("paperCount");
+
+        List<UUID> tooManyIds = new ArrayList<>();
+        for (int idx = 1; idx <= LaunchPlanner.MAX_PAPERS + 1; idx++) {
+            tooManyIds.add(Papers.id("OVER" + idx));
+        }
+        LaunchRequest customTooMany = new LaunchRequest(
+                20, Timeframe.D1, Regime.CALM, StartMode.CUSTOM, calendar.get(30), null, tooManyIds, CAPITAL);
+        LaunchRejection customReject = rejection(planner.plan(customTooMany));
+        assertThat(customReject.reason()).isEqualTo(LaunchRejectReason.INVALID_PARAMS);
+        assertThat(customReject.field()).isEqualTo("paperIds");
+    }
+
+    @Test
     void archiveDateRangeReturnsFirstAndLastTradingDayOrNullWhenEmpty() {
         LaunchPlanner.DateRange range = planner.archiveDateRange(null);
         assertThat(range).isNotNull();
