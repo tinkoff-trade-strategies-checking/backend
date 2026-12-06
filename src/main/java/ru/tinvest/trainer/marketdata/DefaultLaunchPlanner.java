@@ -73,13 +73,12 @@ class DefaultLaunchPlanner implements LaunchPlanner {
             return size() > MAX_FULL_CLASSIFY_CACHE_ENTRIES;
         }
     };
-    private final Map<ClassifyKey, PeriodClassification> customClassifyCache =
-            new LinkedHashMap<>(32, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<ClassifyKey, PeriodClassification> eldest) {
-                    return size() > MAX_CUSTOM_CLASSIFY_CACHE_ENTRIES;
-                }
-            };
+    private final Map<ClassifyKey, PeriodClassification> customClassifyCache = new LinkedHashMap<>(32, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<ClassifyKey, PeriodClassification> eldest) {
+            return size() > MAX_CUSTOM_CLASSIFY_CACHE_ENTRIES;
+        }
+    };
 
     DefaultLaunchPlanner(
             Snapshots snapshots,

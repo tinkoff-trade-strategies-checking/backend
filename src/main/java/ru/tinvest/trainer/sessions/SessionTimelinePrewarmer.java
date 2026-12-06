@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadPoolExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import ru.tinvest.trainer.worker.SimulationWorkerClient;
  */
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnProperty(name = "lab.session.prewarm-timeline", havingValue = "true", matchIfMissing = true)
 class SessionTimelinePrewarmer {
 
     private static final Logger log = LoggerFactory.getLogger(SessionTimelinePrewarmer.class);
