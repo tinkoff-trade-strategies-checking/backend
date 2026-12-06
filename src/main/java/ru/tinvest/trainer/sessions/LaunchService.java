@@ -37,13 +37,14 @@ class LaunchService {
      * @throws NotFoundException выбранный фоновый алгоритм не найден, не опубликован или недоступен пользователю
      * @throws ru.tinvest.trainer.api.DependencyUnavailableException воркер, архив недоступны или нет готового снапшота
      */
-    UUID launch(LaunchRequest request, @Nullable UUID backgroundAlgorithmId, @Nullable BigDecimal dailyLossLimitPct) {
+    UUID launch(
+            LaunchRequest request,
+            boolean compareWithAlgorithm,
+            @Nullable UUID backgroundAlgorithmId,
+            @Nullable BigDecimal dailyLossLimitPct) {
         UUID userId = currentUser.requireId();
-        StrategyVersionView algoVersion = backgroundAlgorithmId == null
-                ? strategyCatalog.systemDefaultVersion()
-                : strategyCatalog
-                        .findLatestVersion(backgroundAlgorithmId, userId)
-                        .orElseThrow(() -> new NotFoundException("Background algorithm not found"));
+        StrategyVersionView algoVersion =
+                resolveBackgroundAlgorithm(compareWithAlgorithm, backgroundAlgorithmId, userId);
         LaunchResult result = planner.plan(request);
         return switch (result) {
             case LaunchRejection rejection -> throw new LaunchRejectedException(rejection);
@@ -51,5 +52,17 @@ class LaunchService {
                 sessions.create(
                         userId, request.startMode(), request.durationDays(), plan, algoVersion, dailyLossLimitPct);
         };
+    }
+
+    private @Nullable StrategyVersionView resolveBackgroundAlgorithm(
+            boolean compareWithAlgorithm, @Nullable UUID backgroundAlgorithmId, UUID userId) {
+        if (!compareWithAlgorithm) {
+            return null;
+        }
+        return backgroundAlgorithmId == null
+                ? strategyCatalog.systemDefaultVersion()
+                : strategyCatalog
+                        .findLatestVersion(backgroundAlgorithmId, userId)
+                        .orElseThrow(() -> new NotFoundException("Background algorithm not found"));
     }
 }

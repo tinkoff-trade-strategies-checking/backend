@@ -1807,7 +1807,11 @@ components:
         initialCapital: { $ref: '#/components/schemas/Money' }
         backgroundAlgorithmId:
           oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }]
-          description: Необязательный идентификатор алгоритма из каталога мастерской для фонового сравнения (по умолчанию — «Эталон платформы»)
+          description: Необязательный идентификатор алгоритма из каталога мастерской для фонового сравнения (по умолчанию — «Эталон платформы»); игнорируется при `compareWithAlgorithm = false`
+        compareWithAlgorithm:
+          type: boolean
+          default: true
+          description: Включить фоновое сравнение с алгоритмом после завершения сессии (по умолчанию `true`; при `false` фоновый алгоритм не запускается)
         dailyLossLimitPct:
           type: [number, 'null']
           exclusiveMinimum: 0
@@ -2830,17 +2834,17 @@ components:
         timeframe: { $ref: '#/components/schemas/Timeframe' }
         regime: { $ref: '#/components/schemas/Regime' }
         createdAt: { type: string, format: date-time }
-        backgroundAlgorithmName: { type: [string, 'null'], description: 'Название фонового алгоритма сессии (ФТ-18); null для старых сессий без алгоритма' }
+        backgroundAlgorithmName: { type: [string, 'null'], description: 'Название фонового алгоритма сессии (ФТ-18); null если сравнение отключено или для старых сессий без алгоритма' }
         period: { $ref: '#/components/schemas/Period' }
         papers: { type: array, items: { $ref: '#/components/schemas/PaperReveal' } }
         humanMetrics: { $ref: '#/components/schemas/ReportMetrics' }
-        algoMetrics: { oneOf: [{ $ref: '#/components/schemas/ReportMetrics' }, { type: 'null' }], description: 'Метрики фонового алгоритма (ФТ-18); null для старых сессий без алгоритма' }
-        comparison: { oneOf: [{ $ref: '#/components/schemas/Comparison' }, { type: 'null' }], description: 'Сравнение результатов человека и фонового алгоритма (ФТ-18); null для старых сессий без алгоритма' }
+        algoMetrics: { oneOf: [{ $ref: '#/components/schemas/ReportMetrics' }, { type: 'null' }], description: 'Метрики фонового алгоритма (ФТ-18); null если сравнение отключено или для старых сессий без алгоритма' }
+        comparison: { oneOf: [{ $ref: '#/components/schemas/Comparison' }, { type: 'null' }], description: 'Сравнение результатов человека и фонового алгоритма (ФТ-18); null если сравнение отключено или для старых сессий без алгоритма' }
         equityCurve: { type: array, items: { $ref: '#/components/schemas/EquityPoint' } }
         underwaterCurve: { type: array, items: { $ref: '#/components/schemas/UnderwaterPoint' }, description: 'Кривая просадки: точка на каждую точку `equityCurve`, считает core (core#54)' }
-        divergenceSummary: { oneOf: [{ $ref: '#/components/schemas/DivergenceSummary' }, { type: 'null' }], description: 'Сводка по расхождениям (ФТ-19); null для старых сессий без алгоритма' }
-        divergences: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/Divergence' } }, { type: 'null' }], description: 'Список расхождений (ФТ-18…19); null для старых сессий без алгоритма' }
-        reverseCheckTrades: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/ReverseCheckTrade' } }, { type: 'null' }], description: 'Пропущенные алгоритмом прибыльные сделки человека (ФТ-20); null для старых сессий без алгоритма' }
+        divergenceSummary: { oneOf: [{ $ref: '#/components/schemas/DivergenceSummary' }, { type: 'null' }], description: 'Сводка по расхождениям (ФТ-19); null если сравнение отключено или для старых сессий без алгоритма' }
+        divergences: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/Divergence' } }, { type: 'null' }], description: 'Список расхождений (ФТ-18…19); null если сравнение отключено или для старых сессий без алгоритма' }
+        reverseCheckTrades: { oneOf: [{ type: array, items: { $ref: '#/components/schemas/ReverseCheckTrade' } }, { type: 'null' }], description: 'Пропущенные алгоритмом прибыльные сделки человека (ФТ-20); null если сравнение отключено или для старых сессий без алгоритма' }
         roundTrips: { type: array, items: { $ref: '#/components/schemas/RoundTrip' } }
         fills: { type: array, items: { $ref: '#/components/schemas/ReportFill' } }
     ReportReady:

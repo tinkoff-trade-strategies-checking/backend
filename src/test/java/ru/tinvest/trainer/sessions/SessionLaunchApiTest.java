@@ -718,6 +718,57 @@ class SessionLaunchApiTest extends PostgresIntegrationTest {
                 .update();
         String withDraft = randomBody().replace("}", ",\"backgroundAlgorithmId\":\"" + unpublishedDraftId + "\"}");
         assertThat(launch(withDraft).getResponse().getStatus()).isEqualTo(404);
+
+        // compareWithAlgorithm = false отключает фоновое сравнение (algo_version_id = NULL, algo_params = {})
+        String disabledCompare = randomBody().replace("}", ",\"compareWithAlgorithm\":false}");
+        MvcResult disabledRes = launch(disabledCompare);
+        assertThat(disabledRes.getResponse().getStatus()).isEqualTo(201);
+        UUID disabledSessionId =
+                UUID.fromString(json.readTree(disabledRes.getResponse().getContentAsString())
+                        .get("sessionId")
+                        .asString());
+        Boolean disabledVerIsNull = jdbc.sql("SELECT algo_version_id IS NULL FROM sessions.session WHERE id = :id")
+                .param("id", disabledSessionId)
+                .query(Boolean.class)
+                .single();
+        String disabledParams = jdbc.sql("SELECT algo_params::text FROM sessions.session WHERE id = :id")
+                .param("id", disabledSessionId)
+                .query(String.class)
+                .single();
+        assertThat(disabledVerIsNull).isTrue();
+        assertThat(json.readTree(disabledParams).isEmpty()).isTrue();
+
+        // при compareWithAlgorithm = false переданный backgroundAlgorithmId игнорируется (не вызывает 404)
+        String disabledWithStaleAlgo = randomBody()
+                .replace(
+                        "}",
+                        ",\"compareWithAlgorithm\":false,\"backgroundAlgorithmId\":\"" + foreignHiddenAlgo + "\"}");
+        MvcResult disabledStaleRes = launch(disabledWithStaleAlgo);
+        assertThat(disabledStaleRes.getResponse().getStatus()).isEqualTo(201);
+        UUID disabledStaleSessionId =
+                UUID.fromString(json.readTree(disabledStaleRes.getResponse().getContentAsString())
+                        .get("sessionId")
+                        .asString());
+        assertThat(jdbc.sql("SELECT algo_version_id IS NULL FROM sessions.session WHERE id = :id")
+                        .param("id", disabledStaleSessionId)
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+
+        // явный compareWithAlgorithm = true с customAlgoId работает так же, как при отсутствии поля
+        String explicitTrueWithCustom = randomBody()
+                .replace("}", ",\"compareWithAlgorithm\":true,\"backgroundAlgorithmId\":\"" + customAlgoId + "\"}");
+        MvcResult explicitRes = launch(explicitTrueWithCustom);
+        assertThat(explicitRes.getResponse().getStatus()).isEqualTo(201);
+        UUID explicitSessionId =
+                UUID.fromString(json.readTree(explicitRes.getResponse().getContentAsString())
+                        .get("sessionId")
+                        .asString());
+        assertThat(jdbc.sql("SELECT algo_version_id FROM sessions.session WHERE id = :id")
+                        .param("id", explicitSessionId)
+                        .query(UUID.class)
+                        .single())
+                .isEqualTo(customVer2);
     }
 
     /** Чужая и несуществующая сессии для проверки владельца: запросы по ним ещё не открыты контрактом. */
