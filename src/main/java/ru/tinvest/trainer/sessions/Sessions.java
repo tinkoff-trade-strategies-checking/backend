@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -126,16 +127,8 @@ public class Sessions {
     }
 
     /**
-     * Создаёт сессию по подобранному плану с указанной опубликованной версией фонового алгоритма.
-     */
-    @Transactional
-    UUID create(UUID userId, StartMode startMode, int durationDays, LaunchPlan plan, StrategyVersionView algoVersion) {
-        return create(userId, startMode, durationDays, plan, algoVersion, null);
-    }
-
-    /**
-     * Создаёт сессию по подобранному плану с указанной опубликованной версией фонового алгоритма и необязательным
-     * лимитом дневного убытка (kill-switch).
+     * Создаёт сессию по подобранному плану с указанной опубликованной версией фонового алгоритма (или без него, если
+     * {@code algoVersion == null}).
      */
     @Transactional
     UUID create(
@@ -143,10 +136,25 @@ public class Sessions {
             StartMode startMode,
             int durationDays,
             LaunchPlan plan,
-            StrategyVersionView algoVersion,
+            @Nullable StrategyVersionView algoVersion) {
+        return create(userId, startMode, durationDays, plan, algoVersion, null);
+    }
+
+    /**
+     * Создаёт сессию по подобранному плану с указанной опубликованной версией фонового алгоритма (или без него при
+     * отключённом сравнении) и необязательным лимитом дневного убытка (kill-switch).
+     */
+    @Transactional
+    UUID create(
+            UUID userId,
+            StartMode startMode,
+            int durationDays,
+            LaunchPlan plan,
+            @Nullable StrategyVersionView algoVersion,
             @Nullable BigDecimal dailyLossLimitPct) {
         UUID id = Uuid7.next();
-        Map<String, Double> algoParams = algoVersion.isSystem()
+        UUID algoVersionId = algoVersion == null ? null : algoVersion.versionId();
+        Map<String, Double> algoParams = algoVersion != null && algoVersion.isSystem()
                 ? Map.of("size_pct", (double) Math.max(1, 95 / plan.papers().size()))
                 : Map.of();
         jdbc.sql("INSERT INTO sessions.session (id, user_id, blind, status, trader_kind, duration_days, timeframe, "
@@ -181,7 +189,7 @@ public class Sessions {
                 .param("spread", DEFAULT_COSTS.spread())
                 .param("kappa", DEFAULT_COSTS.slippageKappa())
                 .param("liquidity", DEFAULT_COSTS.liquidityShare())
-                .param("algoVersionId", algoVersion.versionId())
+                .param("algoVersionId", algoVersionId, Types.OTHER)
                 .param("algoParams", json.writeValueAsString(algoParams))
                 .param("dailyLossLimitPct", dailyLossLimitPct)
                 .update();

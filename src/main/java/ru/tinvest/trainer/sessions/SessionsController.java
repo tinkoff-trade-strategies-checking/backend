@@ -42,7 +42,10 @@ class SessionsController {
     @PostMapping("/sessions")
     ResponseEntity<Map<String, Object>> create(@RequestBody CreateSessionRequest body) {
         UUID id = launchService.launch(
-                body.toLaunchRequest(), body.backgroundAlgorithmId(), body.validatedDailyLossLimitPct());
+                body.toLaunchRequest(),
+                body.compareWithAlgorithmEnabled(),
+                body.backgroundAlgorithmId(),
+                body.validatedDailyLossLimitPct());
         return ResponseEntity.status(HttpStatus.CREATED).body(masking.createdSession(id));
     }
 
@@ -65,7 +68,12 @@ class SessionsController {
             List<UUID> paperIds,
             String initialCapital,
             @Nullable UUID backgroundAlgorithmId,
+            @Nullable Boolean compareWithAlgorithm,
             @Nullable BigDecimal dailyLossLimitPct) {
+
+        boolean compareWithAlgorithmEnabled() {
+            return !Boolean.FALSE.equals(compareWithAlgorithm);
+        }
 
         @Nullable
         BigDecimal validatedDailyLossLimitPct() {
