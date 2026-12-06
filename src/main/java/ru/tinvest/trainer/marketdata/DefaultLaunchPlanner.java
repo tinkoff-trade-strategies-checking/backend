@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import ru.tinvest.trainer.api.DependencyUnavailableException;
 import ru.tinvest.trainer.api.NotFoundException;
 import ru.tinvest.trainer.marketdata.ArchiveCatalog.ArchivePaper;
@@ -43,8 +45,13 @@ class DefaultLaunchPlanner implements LaunchPlanner {
     /** Свечи с этим интервалом core агрегирует в любой шаг (core/AGENTS.md, {@code ClickHouseBarSource}). */
     private static final int BASE_INTERVAL_SEC = 60;
 
-    /** Размер LRU-кэша результатов {@code classifyPeriods} по неизменяемому снапшоту (INV-5). */
-    private static final int MAX_CLASSIFY_CACHE_ENTRIES = 16;
+    private static final Logger log = LoggerFactory.getLogger(DefaultLaunchPlanner.class);
+
+    /** Размер LRU-кэша полных результатов {@code classifyPeriods} ({@code startDate == null}) по снапшоту (INV-5). */
+    private static final int MAX_FULL_CLASSIFY_CACHE_ENTRIES = 16;
+
+    /** Размер отдельного LRU-кэша точечных {@code classifyPeriods} ({@code startDate != null}), не вытесняет полные. */
+    private static final int MAX_CUSTOM_CLASSIFY_CACHE_ENTRIES = 32;
 
     private record ClassifyKey(
             String snapshotKey,
@@ -60,10 +67,16 @@ class DefaultLaunchPlanner implements LaunchPlanner {
     private final int maxBars;
     private final int runMaxBars;
     private final LongSupplier seeds;
-    private final Map<ClassifyKey, PeriodClassification> classifyCache = new LinkedHashMap<>(16, 0.75f, true) {
+    private final Map<ClassifyKey, PeriodClassification> fullClassifyCache = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<ClassifyKey, PeriodClassification> eldest) {
-            return size() > MAX_CLASSIFY_CACHE_ENTRIES;
+            return size() > MAX_FULL_CLASSIFY_CACHE_ENTRIES;
+        }
+    };
+    private final Map<ClassifyKey, PeriodClassification> customClassifyCache = new LinkedHashMap<>(32, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<ClassifyKey, PeriodClassification> eldest) {
+            return size() > MAX_CUSTOM_CLASSIFY_CACHE_ENTRIES;
         }
     };
 
@@ -158,13 +171,32 @@ class DefaultLaunchPlanner implements LaunchPlanner {
     public void warmUp() {
         Snapshot snapshot = resolveSnapshot(null);
         String key = snapshot.snapshotKey();
-        archive.tradingDays(key);
+        boolean benchmarkReady = archive.hasBenchmark(key);
+        List<LocalDate> days = archive.tradingDays(key);
         archive.securities(key);
         archive.corporateActions(key);
         for (int interval : archive.intervals(key)) {
             archive.candleDays(key, interval);
         }
         maxDurations(null);
+        runMaxDurations(null);
+        if (benchmarkReady && !days.isEmpty()) {
+            LocalDate from = days.getFirst();
+            LocalDate to = days.getLast();
+            for (int duration : DURATIONS.stream().sorted().toList()) {
+                if (days.size() < duration) {
+                    continue;
+                }
+                try {
+                    classifyCached(key, duration, from, to, null);
+                } catch (RuntimeException e) {
+                    log.warn(
+                            "Прогрев classifyPeriods (duration={}) не удался: {}",
+                            duration,
+                            e.getClass().getSimpleName());
+                }
+            }
+        }
     }
 
     @Override
@@ -491,23 +523,30 @@ class DefaultLaunchPlanner implements LaunchPlanner {
 
     private PeriodClassification classifyCached(
             String snapshotKey, int windowLength, LocalDate from, LocalDate to, @Nullable LocalDate startDate) {
-        ClassifyKey exactKey = new ClassifyKey(snapshotKey, windowLength, from, to, startDate);
-        synchronized (classifyCache) {
-            PeriodClassification hit = classifyCache.get(exactKey);
-            if (hit != null) {
-                return hit;
-            }
-            if (startDate != null) {
-                PeriodClassification full =
-                        classifyCache.get(new ClassifyKey(snapshotKey, windowLength, from, to, null));
-                if (full != null) {
-                    return full;
-                }
+        ClassifyKey fullKey = new ClassifyKey(snapshotKey, windowLength, from, to, null);
+        synchronized (fullClassifyCache) {
+            PeriodClassification full = fullClassifyCache.get(fullKey);
+            if (full != null) {
+                return full;
             }
         }
-        PeriodClassification loaded = worker.classifyPeriods(snapshotKey, windowLength, from, to, startDate);
-        synchronized (classifyCache) {
-            classifyCache.put(exactKey, loaded);
+        if (startDate != null) {
+            ClassifyKey customKey = new ClassifyKey(snapshotKey, windowLength, from, to, startDate);
+            synchronized (customClassifyCache) {
+                PeriodClassification hit = customClassifyCache.get(customKey);
+                if (hit != null) {
+                    return hit;
+                }
+            }
+            PeriodClassification loaded = worker.classifyPeriods(snapshotKey, windowLength, from, to, startDate);
+            synchronized (customClassifyCache) {
+                customClassifyCache.put(customKey, loaded);
+            }
+            return loaded;
+        }
+        PeriodClassification loaded = worker.classifyPeriods(snapshotKey, windowLength, from, to, null);
+        synchronized (fullClassifyCache) {
+            fullClassifyCache.put(fullKey, loaded);
         }
         return loaded;
     }

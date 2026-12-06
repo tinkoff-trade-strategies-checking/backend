@@ -63,12 +63,25 @@ final class ClickHouseArchive {
                 + "ENGINE = MergeTree() ORDER BY (snapshot_id, date)");
         ch.execute("CREATE TABLE IF NOT EXISTS corporate_actions (snapshot_id UUID, secid String, date Date, "
                 + "kind String, before Int64, after Int64) ENGINE = MergeTree() ORDER BY (snapshot_id, secid, date)");
+        ch.execute("CREATE TABLE IF NOT EXISTS candle_day_stats (snapshot_id UUID, secid LowCardinality(String), "
+                + "interval_sec UInt32, trading_date Date, bar_count UInt32) ENGINE = SummingMergeTree() "
+                + "ORDER BY (snapshot_id, interval_sec, secid, trading_date)");
+        ch.execute("CREATE MATERIALIZED VIEW IF NOT EXISTS candle_day_stats_mv TO candle_day_stats AS "
+                + "SELECT snapshot_id, secid, interval_sec, toDate(ts_open, 'Europe/Moscow') AS trading_date, "
+                + "toUInt32(count()) AS bar_count FROM candles "
+                + "GROUP BY snapshot_id, secid, interval_sec, trading_date");
     }
 
     /** Удаляет строки снапшота из всех таблиц архива строго по его идентификатору. */
     void deleteSnapshot(UUID snapshot) {
         for (String table : List.of(
-                "snapshots_ready", "securities", "candles", "trading_calendar", "ruonia", "corporate_actions")) {
+                "snapshots_ready",
+                "securities",
+                "candles",
+                "candle_day_stats",
+                "trading_calendar",
+                "ruonia",
+                "corporate_actions")) {
             ch.execute("DELETE FROM " + table + " WHERE snapshot_id = '" + snapshot + "'");
         }
     }

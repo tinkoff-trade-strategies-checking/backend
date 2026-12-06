@@ -472,7 +472,41 @@ public final class WorkerTypes {
             BigDecimal commissionPct,
             BigDecimal exchangeFeePct,
             BigDecimal requiredCashPct,
-            @Nullable OrderParams resolvedOrder) {}
+            @Nullable OrderParams resolvedOrder,
+            @Nullable BigDecimal availableCash,
+            @Nullable Long positionLots) {
+        public EstimateResult(
+                boolean canPlace,
+                @Nullable RejectCode reason,
+                String invalidField,
+                BigDecimal referencePrice,
+                BigDecimal amount,
+                BigDecimal commission,
+                BigDecimal exchangeFee,
+                BigDecimal requiredCash,
+                BigDecimal amountPct,
+                BigDecimal commissionPct,
+                BigDecimal exchangeFeePct,
+                BigDecimal requiredCashPct,
+                @Nullable OrderParams resolvedOrder) {
+            this(
+                    canPlace,
+                    reason,
+                    invalidField,
+                    referencePrice,
+                    amount,
+                    commission,
+                    exchangeFee,
+                    requiredCash,
+                    amountPct,
+                    commissionPct,
+                    exchangeFeePct,
+                    requiredCashPct,
+                    resolvedOrder,
+                    null,
+                    null);
+        }
+    }
 
     public record AlgorithmInput(String id, String source, Map<String, Double> paramOverrides) {
         public AlgorithmInput {

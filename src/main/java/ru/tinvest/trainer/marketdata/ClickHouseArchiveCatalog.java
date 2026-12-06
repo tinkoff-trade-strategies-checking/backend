@@ -44,6 +44,9 @@ final class ClickHouseArchiveCatalog implements ArchiveCatalog {
     /** Столбец {@code securities.name} есть; кэшируется только «есть»: импортёр может добавить его позже. */
     private volatile boolean hasNameColumn;
 
+    /** Таблица метаданных {@code candle_day_stats} есть; кэшируется только «есть». */
+    private volatile boolean hasCandleDayStats;
+
     ClickHouseArchiveCatalog(
             HttpClient http, String url, String database, String user, String password, Duration timeout) {
         this.http = http;
@@ -73,6 +76,15 @@ final class ClickHouseArchiveCatalog implements ArchiveCatalog {
     @Override
     public Set<Integer> intervals(String snapshotKey) {
         Set<Integer> set = new HashSet<>();
+        if (hasCandleDayStats()) {
+            for (String[] r : rows("SELECT DISTINCT interval_sec FROM candle_day_stats WHERE snapshot_id = '"
+                    + uuid(snapshotKey) + "' AND secid != 'IMOEX'")) {
+                set.add(Integer.parseInt(r[0]));
+            }
+            if (!set.isEmpty()) {
+                return set;
+            }
+        }
         for (String[] r : rows("SELECT DISTINCT interval_sec FROM candles WHERE snapshot_id = '" + uuid(snapshotKey)
                 + "' AND secid != 'IMOEX'")) {
             set.add(Integer.parseInt(r[0]));
@@ -109,6 +121,15 @@ final class ClickHouseArchiveCatalog implements ArchiveCatalog {
         return hasNameColumn;
     }
 
+    private boolean hasCandleDayStats() {
+        if (!hasCandleDayStats) {
+            hasCandleDayStats = !rows("SELECT 1 FROM system.tables WHERE database = currentDatabase() "
+                            + "AND name = 'candle_day_stats' LIMIT 1")
+                    .isEmpty();
+        }
+        return hasCandleDayStats;
+    }
+
     /** Снимает экранирование TSV ClickHouse: {@code \\}, {@code \'}, {@code \t}, {@code \n}. */
     static String unescape(String s) {
         if (s.indexOf('\\') < 0) {
@@ -136,6 +157,15 @@ final class ClickHouseArchiveCatalog implements ArchiveCatalog {
     @Override
     public Map<String, Set<LocalDate>> candleDays(String snapshotKey, int intervalSec) {
         Map<String, Set<LocalDate>> map = new HashMap<>();
+        if (hasCandleDayStats()) {
+            for (String[] r : rows("SELECT DISTINCT secid, trading_date FROM candle_day_stats WHERE snapshot_id = '"
+                    + uuid(snapshotKey) + "' AND interval_sec = " + intervalSec + " AND secid != 'IMOEX'")) {
+                map.computeIfAbsent(r[0], k -> new HashSet<>()).add(LocalDate.parse(r[1]));
+            }
+            if (!map.isEmpty()) {
+                return map;
+            }
+        }
         for (String[] r : rows("SELECT secid, toDate(ts_open, " + MSK + ") AS d FROM candles WHERE snapshot_id = '"
                 + uuid(snapshotKey) + "' AND interval_sec = " + intervalSec
                 + " AND secid != 'IMOEX' GROUP BY secid, d")) {

@@ -369,8 +369,37 @@ class LaunchPlannerTest {
         archive.intervals = Set.of(60, 86400);
         planner.warmUp();
         assertThat(archive.candleIntervalsRead).containsExactlyInAnyOrder(60, 86400);
+        assertThat(worker.calls).isEqualTo(LaunchPlanner.DURATIONS.size());
+        // повторный подбор для стандартной длительности бьёт в прогретый кэш без вызова воркера
+        int callsAfterWarmUp = worker.calls;
+        plan(planner.plan(random(Regime.CALM, 2), null, 1L));
+        assertThat(worker.calls).isEqualTo(callsAfterWarmUp);
         archive.ready = false;
         assertThatThrownBy(planner::warmUp).isInstanceOf(DependencyUnavailableException.class);
+    }
+
+    @Test
+    void customClassifyRequestsDoNotEvictFullClassificationCache() {
+        // прогреваем полную классификацию для 20 дней
+        plan(planner.plan(random(Regime.CALM, 2), null, 1L));
+        assertThat(worker.calls).isEqualTo(1);
+        // 20 разных custom-дат для 60 дней (больше лимита 16) не должны вытеснить полную запись для 20 дней
+        for (int offset = 0; offset < 20; offset++) {
+            int idx = 30 + offset;
+            var req = new LaunchRequest(
+                    60,
+                    Timeframe.D1,
+                    regimeAt(idx),
+                    StartMode.CUSTOM,
+                    calendar.get(idx),
+                    null,
+                    List.of(Papers.id("SBER")),
+                    CAPITAL);
+            planner.plan(req);
+        }
+        int callsAfterCustom = worker.calls;
+        plan(planner.plan(random(Regime.CALM, 2), null, 2L));
+        assertThat(worker.calls).isEqualTo(callsAfterCustom);
     }
 
     @Test

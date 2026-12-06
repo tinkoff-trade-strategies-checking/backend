@@ -575,7 +575,9 @@ final class WorkerMapper {
                 decimal(e.getCommissionPct()),
                 decimal(e.getExchangeFeePct()),
                 decimal(e.getRequiredCashPct()),
-                e.hasResolvedOrder() ? spec(e.getResolvedOrder()) : null);
+                e.hasResolvedOrder() ? spec(e.getResolvedOrder()) : null,
+                e.hasAvailableCash() ? decimal(e.getAvailableCash()) : null,
+                e.hasAvailableCash() ? e.getPositionLots() : null);
     }
 
     private static BlindViewData blindView(pac.simulation.v1.BlindSessionView v) {

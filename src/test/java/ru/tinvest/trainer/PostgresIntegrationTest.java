@@ -31,6 +31,8 @@ import ru.tinvest.trainer.marketdata.Snapshot;
             "analysis.report-build.retry-interval=1s",
             // пул сборки отчётов: один поток (соединение Postgres на поток)
             "analysis.report-build.threads=1",
+            // фоновый пре-ворм таймлайна в интеграционных тестах с FakeWorker отключён (проверяется в юнит-тесте)
+            "lab.session.prewarm-timeline=false",
             // отдельный случайный порт управления, чтобы кэшированные контексты не конфликтовали на 8081
             "management.server.port=0"
         })
