@@ -43,7 +43,9 @@ class LaunchCatalogController {
         Map<String, Integer> runMaxDurations = new LinkedHashMap<>();
         planner.runMaxDurations(null).forEach((timeframe, days) -> runMaxDurations.put(timeframe.code(), days));
         LaunchPlanner.DateRange archiveRange = planner.archiveDateRange(null);
-        int maxPapers = Math.max(LaunchPlanner.MIN_PAPERS, planner.papers(null).size());
+        int maxPapers = Math.min(
+                LaunchPlanner.MAX_PAPERS,
+                Math.max(LaunchPlanner.MIN_PAPERS, planner.papers(null).size()));
         return new LaunchOptionsResponse(
                 LaunchPlanner.DURATIONS.stream().sorted().toList(),
                 LaunchPlanner.DEFAULT_DURATION,

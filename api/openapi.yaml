@@ -1771,7 +1771,7 @@ components:
         defaultCapital: { $ref: '#/components/schemas/Money' }
         backgroundAlgorithmName: { type: string }
         minPapers: { type: integer }
-        maxPapers: { type: integer }
+        maxPapers: { type: integer, maximum: 300, description: 'Максимум бумаг в одном запуске (до 300, не больше доступного каталога архива)' }
         defaultPaperCount: { type: integer }
         executionRules: { $ref: '#/components/schemas/ExecutionRulesSummary' }
         archiveFrom: { type: [string, 'null'], format: date, description: Первая доступная дата торгового календаря архива }
